@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Enums\ScrapeRunStatus;
+use App\Scraping\Data\PageScrapeResult;
+use App\Scraping\Enums\RecordOutcome;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'status',
@@ -18,7 +22,6 @@ use Illuminate\Database\Eloquent\Model;
     'books_updated',
     'books_unchanged',
     'books_failed',
-    'failed_urls',
     'error_message',
     'started_at',
     'finished_at',
@@ -31,6 +34,67 @@ class ScrapeRun extends Model
         'status' => ScrapeRunStatus::Pending->value,
     ];
 
+    public function failures(): HasMany
+    {
+        return $this->hasMany(ScrapeFailure::class);
+    }
+
+    public function markAsRunning(int $totalPages): void
+    {
+        $this->update([
+            'status' => ScrapeRunStatus::Running,
+            'total_pages' => $totalPages,
+            'started_at' => now(),
+        ]);
+    }
+
+    public function registerPageResult(PageScrapeResult $result): void
+    {
+        DB::transaction(function () use ($result): void {
+            $this->recordFailures($result->failureReasonByUrl);
+
+            $this->incrementEach([
+                'processed_pages' => 1,
+                'books_created' => $result->count(RecordOutcome::Created),
+                'books_updated' => $result->count(RecordOutcome::Updated),
+                'books_unchanged' => $result->count(RecordOutcome::Unchanged),
+                'books_failed' => $result->failureCount(),
+            ]);
+        });
+    }
+
+    public function registerFailedPage(string $url, string $reason): void
+    {
+        DB::transaction(function () use ($url, $reason): void {
+            $this->recordFailures([$url => $reason]);
+            $this->increment('processed_pages');
+        });
+    }
+
+    public function finish(): void
+    {
+        $this->refresh();
+
+        $this->update([
+            'status' => $this->finalStatus(),
+            'finished_at' => now(),
+        ]);
+    }
+
+    public function markAsFailed(string $reason): void
+    {
+        $this->update([
+            'status' => ScrapeRunStatus::Failed,
+            'error_message' => $reason,
+            'finished_at' => now(),
+        ]);
+    }
+
+    public function booksRecorded(): int
+    {
+        return $this->books_created + $this->books_updated + $this->books_unchanged;
+    }
+
     #[Scope]
     protected function inProgress(Builder $query): void
     {
@@ -41,9 +105,24 @@ class ScrapeRun extends Model
     {
         return [
             'status' => ScrapeRunStatus::class,
-            'failed_urls' => 'array',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];
+    }
+
+    private function recordFailures(array $reasonByUrl): void
+    {
+        foreach ($reasonByUrl as $url => $reason) {
+            $this->failures()->create(['url' => $url, 'reason' => $reason]);
+        }
+    }
+
+    private function finalStatus(): ScrapeRunStatus
+    {
+        return match (true) {
+            $this->failures()->doesntExist() => ScrapeRunStatus::Completed,
+            $this->booksRecorded() === 0 => ScrapeRunStatus::Failed,
+            default => ScrapeRunStatus::CompletedWithErrors,
+        };
     }
 }
