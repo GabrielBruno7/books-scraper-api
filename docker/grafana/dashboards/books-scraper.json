@@ -1,0 +1,473 @@
+{
+  "uid": "books-scraper",
+  "title": "Books Scraper",
+  "tags": [
+    "books-scraper"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Books",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS books FROM books"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 1,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Categories",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS categories FROM categories"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 2,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Average price",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT AVG(price_cents) / 100 AS average_price FROM books"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyGBP",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "id": 3,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last scrape",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT status FROM scrape_runs ORDER BY id DESC LIMIT 1"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 4,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Scrape runs",
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT id, status, CONCAT(processed_pages, ' / ', COALESCE(total_pages, '?')) AS pages,\n  books_created AS created, books_updated AS updated, books_unchanged AS unchanged, books_failed AS failed,\n  TIMESTAMPDIFF(SECOND, started_at, COALESCE(finished_at, NOW())) AS duration_s, started_at, finished_at\nFROM scrape_runs ORDER BY id DESC LIMIT 20"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 5,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Scrape duration (seconds)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT finished_at AS time, TIMESTAMPDIFF(SECOND, started_at, finished_at) AS duration_s\nFROM scrape_runs WHERE finished_at IS NOT NULL AND started_at IS NOT NULL AND $__timeFilter(finished_at) ORDER BY finished_at"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "id": 6,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Books by rating",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT CONCAT(rating, ' star') AS rating, COUNT(*) AS books FROM books GROUP BY rating ORDER BY rating"
+        }
+      ],
+      "options": {
+        "xField": "rating",
+        "legend": {
+          "showLegend": false
+        },
+        "orientation": "vertical"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 7,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Top 15 categories by number of books",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT c.name AS category, COUNT(b.id) AS books FROM categories c JOIN books b ON b.category_id = c.id\nGROUP BY c.id, c.name ORDER BY books DESC LIMIT 15"
+        }
+      ],
+      "options": {
+        "xField": "category",
+        "orientation": "horizontal",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 8,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Books by price range",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT CONCAT('£', bucket * 10, '–', bucket * 10 + 9.99) AS price_range, books\nFROM (SELECT FLOOR(price_cents / 1000) AS bucket, COUNT(*) AS books FROM books GROUP BY bucket) AS ranges\nORDER BY bucket"
+        }
+      ],
+      "options": {
+        "xField": "price_range",
+        "legend": {
+          "showLegend": false
+        },
+        "orientation": "vertical"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 9,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Latest price changes",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT b.title, p.price_cents / 100 AS new_price, previous.price_cents / 100 AS old_price, p.recorded_at, p.scrape_run_id AS run\nFROM price_history_entries p\nJOIN books b ON b.id = p.book_id\nJOIN price_history_entries previous ON previous.id = (\n  SELECT MAX(e.id) FROM price_history_entries e WHERE e.book_id = p.book_id AND e.id < p.id\n)\nORDER BY p.recorded_at DESC LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "new_price|old_price"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyGBP"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "id": 10,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Latest scrape failures",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "books-mysql"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT scrape_run_id AS run, url, reason, created_at FROM scrape_failures ORDER BY id DESC LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "id": 11,
+      "datasource": {
+        "type": "mysql",
+        "uid": "books-mysql"
+      }
+    }
+  ],
+  "editable": false
+}
