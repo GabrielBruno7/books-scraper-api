@@ -8,6 +8,7 @@ use Illuminate\Bus\Batch;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Context;
 use Throwable;
 
 class StartScrapeRun implements ShouldQueue
@@ -20,6 +21,8 @@ class StartScrapeRun implements ShouldQueue
 
     public function handle(CataloguePageScraper $scraper): void
     {
+        Context::add('scrape_run_id', $this->run->id);
+
         $totalPages = $scraper->totalPages();
         $this->run->markAsRunning($totalPages);
 
