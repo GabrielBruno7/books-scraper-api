@@ -18,7 +18,6 @@ use Illuminate\Database\Eloquent\Model;
     'books_updated',
     'books_unchanged',
     'books_failed',
-    'failed_urls',
     'error_message',
     'started_at',
     'finished_at',
@@ -41,7 +40,6 @@ class ScrapeRun extends Model
     {
         return [
             'status' => ScrapeRunStatus::class,
-            'failed_urls' => 'array',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];
