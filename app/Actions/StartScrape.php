@@ -20,7 +20,9 @@ final class StartScrape
         return $this->cache->lock(self::LOCK_NAME, self::LOCK_SECONDS)->block(self::LOCK_SECONDS, function (): ScrapeRun {
             $runInProgress = ScrapeRun::inProgress()->latest('id')->first();
 
-            if ($runInProgress) {
+            if ($runInProgress?->isStale($this->staleAfterMinutes())) {
+                $runInProgress->abandon($this->staleAfterMinutes());
+            } elseif ($runInProgress) {
                 throw new ScrapeAlreadyInProgress($runInProgress);
             }
 
@@ -29,5 +31,10 @@ final class StartScrape
 
             return $run;
         });
+    }
+
+    private function staleAfterMinutes(): int
+    {
+        return config('scraper.stale_after_minutes');
     }
 }

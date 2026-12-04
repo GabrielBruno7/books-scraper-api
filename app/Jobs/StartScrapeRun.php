@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\ScrapeRunStatus;
 use App\Models\ScrapeRun;
 use App\Scraping\CataloguePageScraper;
 use Illuminate\Bus\Batch;
@@ -22,6 +23,10 @@ class StartScrapeRun implements ShouldQueue
     public function handle(CataloguePageScraper $scraper): void
     {
         Context::add('scrape_run_id', $this->run->id);
+
+        if ($this->run->refresh()->status !== ScrapeRunStatus::Pending) {
+            return;
+        }
 
         $totalPages = $scraper->totalPages();
         $this->run->markAsRunning($totalPages);

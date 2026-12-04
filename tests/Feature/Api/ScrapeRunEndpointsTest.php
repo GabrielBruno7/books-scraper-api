@@ -3,9 +3,13 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\ScrapeRunStatus;
+use App\Jobs\ScrapeCataloguePage;
 use App\Jobs\StartScrapeRun;
 use App\Models\ScrapeRun;
+use App\Scraping\Data\PageScrapeResult;
+use App\Scraping\Enums\RecordOutcome;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -53,6 +57,44 @@ class ScrapeRunEndpointsTest extends TestCase
         $this->postJson('/scrape')->assertAccepted();
 
         $this->assertSame(2, ScrapeRun::count());
+    }
+
+    public function test_a_run_without_progress_for_too_long_is_abandoned_and_a_new_one_starts(): void
+    {
+        config(['scraper.stale_after_minutes' => 5]);
+        $batch = Bus::batch([new ScrapeCataloguePage(1, 1)])->dispatch();
+        $stuck = ScrapeRun::factory()->running()->create(['batch_id' => $batch->id]);
+        $this->travel(6)->minutes();
+
+        $response = $this->postJson('/scrape')->assertAccepted();
+
+        $stuck->refresh();
+        $this->assertSame(ScrapeRunStatus::Abandoned, $stuck->status);
+        $this->assertSame('Abandoned after 5 minutes without progress.', $stuck->error_message);
+        $this->assertNotNull($stuck->finished_at);
+        $this->assertTrue(Bus::findBatch($batch->id)->cancelled());
+        $this->assertNotSame($stuck->id, $response->json('data.id'));
+    }
+
+    public function test_a_pending_run_that_never_started_is_abandoned_too(): void
+    {
+        $neverStarted = ScrapeRun::factory()->create();
+        $this->travel(config('scraper.stale_after_minutes') + 1)->minutes();
+
+        $this->postJson('/scrape')->assertAccepted();
+
+        $this->assertSame(ScrapeRunStatus::Abandoned, $neverStarted->fresh()->status);
+    }
+
+    public function test_a_run_with_recent_progress_still_blocks_a_new_one(): void
+    {
+        $running = ScrapeRun::factory()->running()->create();
+        $this->travel(config('scraper.stale_after_minutes') + 1)->minutes();
+        $running->registerPageResult(new PageScrapeResult([RecordOutcome::Created], []));
+
+        $this->postJson('/scrape')->assertConflict();
+
+        $this->assertSame(ScrapeRunStatus::Running, $running->fresh()->status);
     }
 
     public function test_it_shows_the_status_and_progress_of_a_scrape(): void

@@ -100,14 +100,26 @@ Cada linha deve responder `422` com `errors` apontando o campo.
 
 As falhas parciais (`completed_with_errors`, quando só alguns livros ou páginas falham) são cobertas pelos testes automatizados em `tests/Feature/Scraping/ScrapeRunFlowTest.php`, porque não há como provocá-las no site real de forma controlada.
 
-## 8. Limite de requisições
+## 8. Coleta abandonada
+
+Para não esperar 5 minutos, reduza o limite para 1 minuto: `echo 'SCRAPER_STALE_AFTER_MINUTES=1' >> .env && docker compose restart worker`.
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 8.1 | `for i in $(seq 1 61); do curl -s -o /dev/null -w '%{http_code}\n' $API/categories; done \| sort \| uniq -c` | 60 respostas `200` e 1 `429` |
+| 8.1 | `curl -X POST $API/scrape`, esperar umas 5 páginas e então `docker compose kill worker` | A coleta para de progredir e continua `running` em `GET /scrape/{id}` |
+| 8.2 | `curl -i -X POST $API/scrape` logo em seguida | `409`: a coleta ainda não passou do limite |
+| 8.3 | Esperar mais de 1 minuto e repetir `curl -i -X POST $API/scrape` | `202` com uma coleta nova; a anterior fica `"status":"abandoned"`, com `"error_message":"Abandoned after 1 minute without progress."` |
+| 8.4 | `docker compose start worker` e acompanhar as duas coletas | A abandonada continua `abandoned`, parada no mesmo número de páginas; a nova vai até o fim, com os 1000 livros `unchanged` |
+| 8.5 | Desfazer: `sed -i '/^SCRAPER_STALE_AFTER_MINUTES=/d' .env && docker compose restart worker` | O limite volta a ser de 5 minutos |
 
-## 9. Escala
+## 9. Limite de requisições
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 9.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra cerca de 2 minutos e 15 segundos com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
+| 9.1 | `for i in $(seq 1 61); do curl -s -o /dev/null -w '%{http_code}\n' $API/categories; done \| sort \| uniq -c` | 60 respostas `200` e 1 `429` |
+
+## 10. Escala
+
+| # | Passo | Resultado esperado |
+| --- | --- | --- |
+| 10.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra cerca de 2 minutos e 15 segundos com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
