@@ -3,6 +3,10 @@
 namespace Tests\Feature\Scraping;
 
 use App\Enums\ScrapeRunStatus;
+use App\Events\CataloguePageFailed;
+use App\Events\CataloguePageScraped;
+use App\Events\ScrapeRunFinished;
+use App\Events\ScrapeRunStarted;
 use App\Jobs\StartScrapeRun;
 use App\Models\Book;
 use App\Models\PriceHistoryEntry;
@@ -10,6 +14,7 @@ use App\Models\ScrapeRun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -91,6 +96,19 @@ class ScrapeRunFlowTest extends TestCase
         $this->assertSame(ScrapeRunStatus::Failed, $run->status);
         $this->assertStringContainsString('page-1.html', $run->error_message);
         $this->assertSame(0, Book::count());
+    }
+
+    public function test_it_announces_the_run_lifecycle_and_each_page(): void
+    {
+        Event::fake([ScrapeRunStarted::class, CataloguePageScraped::class, CataloguePageFailed::class, ScrapeRunFinished::class]);
+        $this->failingUrls = ['https://books.toscrape.com/catalogue/page-2.html'];
+
+        $run = $this->scrape();
+
+        Event::assertDispatchedTimes(ScrapeRunStarted::class, 1);
+        Event::assertDispatched(CataloguePageScraped::class, fn (CataloguePageScraped $event): bool => $event->page === 1);
+        Event::assertDispatched(CataloguePageFailed::class, fn (CataloguePageFailed $event): bool => $event->page === 2);
+        Event::assertDispatched(ScrapeRunFinished::class, fn (ScrapeRunFinished $event): bool => $event->run->is($run));
     }
 
     private function scrape(): ScrapeRun

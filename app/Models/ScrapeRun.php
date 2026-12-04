@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ScrapeRunStatus;
+use App\Events\ScrapeRunFinished;
+use App\Events\ScrapeRunStarted;
 use App\Scraping\Data\PageScrapeResult;
 use App\Scraping\Enums\RecordOutcome;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -46,6 +48,8 @@ class ScrapeRun extends Model
             'total_pages' => $totalPages,
             'started_at' => now(),
         ]);
+
+        ScrapeRunStarted::dispatch($this);
     }
 
     public function registerPageResult(PageScrapeResult $result): void
@@ -79,6 +83,8 @@ class ScrapeRun extends Model
             'status' => $this->finalStatus(),
             'finished_at' => now(),
         ]);
+
+        ScrapeRunFinished::dispatch($this);
     }
 
     public function markAsFailed(string $reason): void
@@ -88,6 +94,8 @@ class ScrapeRun extends Model
             'error_message' => $reason,
             'finished_at' => now(),
         ]);
+
+        ScrapeRunFinished::dispatch($this);
     }
 
     public function booksRecorded(): int
