@@ -13,7 +13,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'status',
@@ -79,6 +81,10 @@ class ScrapeRun extends Model
     {
         $this->refresh();
 
+        if ($this->status !== ScrapeRunStatus::Running) {
+            return;
+        }
+
         $this->update([
             'status' => $this->finalStatus(),
             'finished_at' => now(),
@@ -92,6 +98,27 @@ class ScrapeRun extends Model
         $this->update([
             'status' => ScrapeRunStatus::Failed,
             'error_message' => $reason,
+            'finished_at' => now(),
+        ]);
+
+        ScrapeRunFinished::dispatch($this);
+    }
+
+    public function isStale(int $staleAfterMinutes): bool
+    {
+        return $this->status->isInProgress()
+            && $this->updated_at->lte(now()->subMinutes($staleAfterMinutes));
+    }
+
+    public function abandon(int $staleAfterMinutes): void
+    {
+        if ($this->batch_id) {
+            Bus::findBatch($this->batch_id)?->cancel();
+        }
+
+        $this->update([
+            'status' => ScrapeRunStatus::Abandoned,
+            'error_message' => sprintf('Abandoned after %d %s without progress.', $staleAfterMinutes, Str::plural('minute', $staleAfterMinutes)),
             'finished_at' => now(),
         ]);
 

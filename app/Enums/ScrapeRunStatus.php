@@ -9,6 +9,7 @@ enum ScrapeRunStatus: string
     case Completed = 'completed';
     case CompletedWithErrors = 'completed_with_errors';
     case Failed = 'failed';
+    case Abandoned = 'abandoned';
 
     public function isInProgress(): bool
     {
