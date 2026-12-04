@@ -1,0 +1,555 @@
+{
+  "info": {
+    "name": "Books Scraper API",
+    "description": "Requests for the Books Scraper API. Run \"Start scrape\" first and wait for it to complete before the book requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Scrape",
+      "item": [
+        {
+          "name": "Start scrape",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scrape",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scrape"
+              ]
+            },
+            "description": "Starts a background scrape. Answers 202 with the run, or 409 with the run already in progress. Saves the id in {{scrapeRunId}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 when started or 409 when one is already running', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
+                  "const body = pm.response.json();",
+                  "const run = pm.response.code === 202 ? body.data : body.scrape_run;",
+                  "pm.collectionVariables.set('scrapeRunId', run.id);",
+                  "pm.test('run id saved for the status request', () => pm.expect(run.id).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Scrape status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scrape/{{scrapeRunId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scrape",
+                "{{scrapeRunId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const run = pm.response.json().data;",
+                  "pm.test('has a known status', () => pm.expect(run.status).to.be.oneOf(['pending', 'running', 'completed', 'completed_with_errors', 'failed']));",
+                  "pm.test('has progress and counters', () => { pm.expect(run.progress).to.have.keys('total_pages', 'processed_pages', 'percentage'); pm.expect(run.books).to.have.keys('created', 'updated', 'unchanged', 'failed'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown scrape",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scrape/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scrape",
+                "999999"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "List books",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('20 per page by default', () => pm.expect(body.meta.per_page).to.eql(20));",
+                  "pm.test('price is a decimal string with currency', () => { if (body.data.length) { pm.expect(body.data[0].price).to.match(/^\\d+\\.\\d{2}$/); pm.expect(body.data[0].currency).to.eql('GBP'); } });",
+                  "if (body.data.length) { pm.collectionVariables.set('bookId', body.data[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by category",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?category=poetry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "poetry"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only poetry books', () => pm.response.json().data.forEach(book => pm.expect(book.category.slug).to.eql('poetry')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by price range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?min_price=10.00&max_price=20.00",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_price",
+                  "value": "10.00"
+                },
+                {
+                  "key": "max_price",
+                  "value": "20.00"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('prices between 10.00 and 20.00', () => pm.response.json().data.forEach(book => { const price = parseFloat(book.price); pm.expect(price).to.be.within(10, 20); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by minimum rating",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?min_rating=4",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_rating",
+                  "value": "4"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('rating at least 4', () => pm.response.json().data.forEach(book => pm.expect(book.rating).to.be.at.least(4)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Combined filters sorted by price descending",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?category=fiction&min_rating=3&max_price=40&sort=-price&per_page=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "fiction"
+                },
+                {
+                  "key": "min_rating",
+                  "value": "3"
+                },
+                {
+                  "key": "max_price",
+                  "value": "40"
+                },
+                {
+                  "key": "sort",
+                  "value": "-price"
+                },
+                {
+                  "key": "per_page",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const prices = pm.response.json().data.map(book => parseFloat(book.price));",
+                  "pm.test('sorted from most to least expensive', () => pm.expect(prices).to.eql([...prices].sort((a, b) => b - a)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid filters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?min_price=10.555&min_rating=6&sort=stock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "min_price",
+                  "value": "10.555"
+                },
+                {
+                  "key": "min_rating",
+                  "value": "6"
+                },
+                {
+                  "key": "sort",
+                  "value": "stock"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422', () => pm.response.to.have.status(422));",
+                  "pm.test('reports each invalid field', () => pm.expect(pm.response.json().errors).to.have.keys('min_price', 'min_rating', 'sort'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Show book",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "{{bookId}}"
+              ]
+            },
+            "description": "Uses {{bookId}}, saved by \"List books\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const book = pm.response.json().data;",
+                  "pm.test('has category and price history', () => { pm.expect(book.category).to.have.keys('id', 'name', 'slug'); pm.expect(book.price_history).to.be.an('array').that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown book",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "999999"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('each category has a slug and a book count', () => pm.response.json().data.forEach(category => pm.expect(category).to.have.keys('id', 'name', 'slug', 'books_count')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('database ok', () => pm.expect(pm.response.json().database).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "scrapeRunId",
+      "value": "1"
+    },
+    {
+      "key": "bookId",
+      "value": "1"
+    }
+  ]
+}
