@@ -95,6 +95,24 @@ class ScrapeRun extends Model
         return $this->books_created + $this->books_updated + $this->books_unchanged;
     }
 
+    public function progressPercentage(): int
+    {
+        if (! $this->total_pages) {
+            return 0;
+        }
+
+        return intdiv($this->processed_pages * 100, $this->total_pages);
+    }
+
+    public function durationInSeconds(): ?int
+    {
+        if (! $this->started_at) {
+            return null;
+        }
+
+        return (int) $this->started_at->diffInSeconds($this->finished_at ?? now());
+    }
+
     #[Scope]
     protected function inProgress(Builder $query): void
     {
