@@ -31,7 +31,10 @@ class StartScrapeRun implements ShouldQueue
         $batch = Bus::batch($this->pageJobs($totalPages))
             ->name("scrape-run-{$runId}")
             ->allowFailures()
-            ->finally(fn (Batch $batch) => ScrapeRun::find($runId)?->finish())
+            ->finally(function (Batch $batch) use ($runId): void {
+                Context::forget('page');
+                ScrapeRun::find($runId)?->finish();
+            })
             ->dispatch();
 
         $this->run->update(['batch_id' => $batch->id]);
