@@ -75,7 +75,7 @@
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
                   "const run = pm.response.json().data;",
-                  "pm.test('has a known status', () => pm.expect(run.status).to.be.oneOf(['pending', 'running', 'completed', 'completed_with_errors', 'failed']));",
+                  "pm.test('has a known status', () => pm.expect(run.status).to.be.oneOf(['pending', 'running', 'completed', 'completed_with_errors', 'failed', 'abandoned']));",
                   "pm.test('has progress and counters', () => { pm.expect(run.progress).to.have.keys('total_pages', 'processed_pages', 'percentage'); pm.expect(run.books).to.have.keys('created', 'updated', 'unchanged', 'failed'); });"
                 ]
               }

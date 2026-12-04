@@ -70,6 +70,7 @@ Tudo tem valor padrão; dá para sobrescrever no `.env`:
 | `SCRAPER_TIMEOUT_SECONDS` | `10` | Timeout de cada requisição |
 | `SCRAPER_TRIES` | `3` | Tentativas por página antes de registrar falha |
 | `SCRAPER_RETRY_DELAY_MS` | `500` | Espera entre tentativas |
+| `SCRAPER_STALE_AFTER_MINUTES` | `5` | Minutos sem progresso para uma coleta ser considerada abandonada |
 | `SCRAPER_USER_AGENT` | `BooksScraperAPI/1.0 (technical challenge)` | Identificação do scraper |
 | `SCRAPER_CATALOGUE_PAGE_URL` | `https://books.toscrape.com/catalogue/page-{page}.html` | Modelo da URL das páginas do catálogo |
 
@@ -79,7 +80,7 @@ Todas as respostas são JSON. Limite de 60 requisições por minuto por IP. A do
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `POST` | `/scrape` | Inicia uma coleta em segundo plano. `202` com a coleta, ou `409` com a coleta que já está em andamento |
+| `POST` | `/scrape` | Inicia uma coleta em segundo plano. `202` com a coleta, ou `409` com a coleta que já está em andamento (a não ser que ela esteja parada, veja abaixo) |
 | `GET` | `/scrape/{id}` | Status, progresso, contadores, falhas e duração da coleta |
 | `GET` | `/books` | Listagem paginada com filtros e ordenação |
 | `GET` | `/books/{id}` | Livro com categoria e histórico de preços |
@@ -128,7 +129,11 @@ Um livro na resposta:
 pending ──► running ──► completed
                    ├──► completed_with_errors   (algum livro ou página falhou, mas houve dados)
                    └──► failed                  (nada foi coletado, por exemplo site fora do ar)
+
+pending/running ──► abandoned                   (sem progresso por SCRAPER_STALE_AFTER_MINUTES)
 ```
+
+Se o worker morrer no meio de uma coleta, ela deixaria de progredir e ficaria `running` para sempre, bloqueando novas coletas. Por isso, quando chega um `POST /scrape` e a coleta em andamento está há mais de 5 minutos sem progresso, ela é marcada como `abandoned` (com o motivo em `error_message`), o batch dela é cancelado e a nova coleta começa. Se o worker voltar depois, os jobs restantes da coleta abandonada são pulados, sem reabri-la.
 
 ## Decisões técnicas
 
@@ -140,6 +145,7 @@ pending ──► running ──► completed
 - **Falha registrada antes de relançar a exceção.** O Laravel executa o `finally` do batch antes do `failed()` do job. Se a falha da página fosse registrada no `failed()`, a coleta fecharia como `completed` sem enxergá-la. Há um teste para esse caso.
 - **Fila no driver `database`.** Uma coleta por vez não justifica Redis; a fila fica no próprio MySQL e o compose tem um container a menos.
 - **Uma coleta por vez.** Um lock no cache garante que duas requisições simultâneas não iniciem duas coletas; com uma em andamento, `POST /scrape` responde `409` com o id dela.
+- **Coleta parada é abandonada.** Cada página processada atualiza o `updated_at` da coleta, que funciona como sinal de vida: uma página leva poucos segundos, então 5 minutos sem atualização significam que ninguém está trabalhando nela. A verificação acontece no `POST /scrape`, que é onde a coleta parada atrapalharia; assim não é preciso um agendador só para isso.
 
 ### Dados
 
@@ -187,12 +193,13 @@ pending ──► running ──► completed
 docker compose exec app php artisan test
 ```
 
-76 testes, sem acesso à rede:
+81 testes, sem acesso à rede:
 
 - **Parsers**, contra páginas reais do site salvas em `tests/Fixtures` (primeira e última página do catálogo e uma página de livro), incluindo livro sem estoque e página quebrada.
 - **Cliente HTTP** com `Http::fake`: tentativas, `User-Agent`, status de erro, site inacessível e busca em paralelo.
 - **Gravação**: criação, nova coleta sem duplicar, preço novo gerando histórico, outras mudanças sem histórico.
 - **Fluxo completo da coleta** com fila `database` e worker de verdade, simulando o site: coleta completa, segunda coleta sem duplicar, livro que falha, página que falha e site fora do ar.
+- **Coleta abandonada**: coleta parada liberando uma nova, batch cancelado, coleta com progresso recente ainda bloqueando, e coleta abandonada que não é reaberta quando o worker volta.
 - **Endpoints**: `202`/`409`/`404` da coleta, paginação, cada filtro, filtros combinados, ordenação, validações (`422`), detalhe com histórico, categorias e `/health`.
 - `Money`, logs e eventos.
 
@@ -202,7 +209,7 @@ Para a verificação manual, ponta a ponta, há um [plano de testes](docs/plano-
 
 ## Limitações e próximos passos
 
-- **Coleta presa:** se o worker morrer no meio de uma coleta, ela fica `running` e bloqueia novas coletas com `409`. O próximo passo seria considerar abandonada uma coleta sem progresso há alguns minutos.
+- **Coleta parada só é detectada no próximo `POST /scrape`:** até lá, `GET /scrape/{id}` continua mostrando `running`. Um comando agendado a cada minuto resolveria, ao custo de um container de agendador.
 - **Livros removidos do site** não são marcados; o `last_seen_at` já permite identificá-los.
 - **Agendamento:** a coleta só roda sob demanda; um `schedule` diário no Laravel resolveria.
 - **Autenticação** no `POST /scrape` em um ambiente real.
@@ -229,6 +236,7 @@ Usei IA durante todo o projeto, e descrevo aqui como.
   - a ordem entre o `finally` do batch e o `failed()` do job;
   - o `max_price` sozinho sendo recusado;
   - ids de categoria com buracos causados pelo `createOrFirst`;
-  - o healthcheck do MySQL liberando a aplicação antes da hora num volume novo.
+  - o healthcheck do MySQL liberando a aplicação antes da hora num volume novo;
+  - logs em JSON vazando na saída dos testes.
 
 Revisei o resultado e consigo explicar cada decisão. O histórico de PRs mostra a construção passo a passo.
