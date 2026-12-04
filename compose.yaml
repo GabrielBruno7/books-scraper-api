@@ -49,7 +49,7 @@ services:
       - mysql:/var/lib/mysql
       - ./docker/mysql:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      test: ["CMD", "mysql", "-h", "127.0.0.1", "-ubooks", "-psecret", "-e", "SELECT 1", "books"]
       interval: 5s
       timeout: 5s
       retries: 20
