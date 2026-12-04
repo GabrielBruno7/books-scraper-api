@@ -13,6 +13,7 @@ final class CategoryResolver
     {
         $slug = Str::slug($name);
 
-        return $this->resolvedBySlug[$slug] ??= Category::createOrFirst(['slug' => $slug], ['name' => $name]);
+        return $this->resolvedBySlug[$slug] ??= Category::firstWhere('slug', $slug)
+            ?? Category::createOrFirst(['slug' => $slug], ['name' => $name]);
     }
 }
