@@ -17,20 +17,34 @@ final class StartScrape
 
     public function handle(): ScrapeRun
     {
-        return $this->cache->lock(self::LOCK_NAME, self::LOCK_SECONDS)->block(self::LOCK_SECONDS, function (): ScrapeRun {
-            $runInProgress = ScrapeRun::inProgress()->latest('id')->first();
+        return $this->cache
+            ->lock(self::LOCK_NAME, self::LOCK_SECONDS)
+            ->block(self::LOCK_SECONDS, fn (): ScrapeRun => $this->start());
+    }
 
-            if ($runInProgress?->isStale($this->staleAfterMinutes())) {
-                $runInProgress->abandon($this->staleAfterMinutes());
-            } elseif ($runInProgress) {
-                throw new ScrapeAlreadyInProgress($runInProgress);
-            }
+    private function start(): ScrapeRun
+    {
+        $this->makeWayForNewRun();
 
-            $run = ScrapeRun::create();
-            StartScrapeRun::dispatch($run);
+        $run = ScrapeRun::create();
+        StartScrapeRun::dispatch($run);
 
-            return $run;
-        });
+        return $run;
+    }
+
+    private function makeWayForNewRun(): void
+    {
+        $runInProgress = ScrapeRun::inProgress()->latest('id')->first();
+
+        if ($runInProgress === null) {
+            return;
+        }
+
+        if (! $runInProgress->isStale($this->staleAfterMinutes())) {
+            throw new ScrapeAlreadyInProgress($runInProgress);
+        }
+
+        $runInProgress->abandon($this->staleAfterMinutes());
     }
 
     private function staleAfterMinutes(): int
