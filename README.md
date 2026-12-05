@@ -24,6 +24,8 @@ curl 'localhost:8080/books?category=poetry&min_rating=4&sort=-price'
 
 A coleta completa leva cerca de 2 minutos com um worker. Com `docker compose up -d --scale worker=3`, cai para menos de 1 minuto.
 
+Para testar as rotas no Postman, importe [`docs/postman/books-scraper-api.postman_collection.json`](docs/postman/books-scraper-api.postman_collection.json): ela traz todas as rotas, exemplos de filtros e testes automáticos. Rode o **Start scrape** primeiro e espere a coleta terminar.
+
 Também sobem a documentação OpenAPI em http://localhost:8080/docs/api e um dashboard do Grafana em http://localhost:3000.
 
 ## Endpoints
