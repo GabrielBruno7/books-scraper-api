@@ -17,7 +17,7 @@ Complemento do [README](../README.md): o porquê de cada escolha, o ciclo de vid
 
 - **Os dados vêm da página de cada livro, não da listagem.** A listagem só tem título, preço, avaliação e "In stock". Categoria, estoque com número ("In stock (22 available)") e UPC só existem na página do livro. A listagem serve para descobrir as URLs e o total de páginas.
 - **Um job por página do catálogo, num `Bus::batch`.** O `POST /scrape` cria a coleta e enfileira `StartScrapeRun`, que lê o total de páginas e dispara um batch com 50 jobs `ScrapeCataloguePage`. Isso dá progresso real (`processed_pages / total_pages`), isola falhas (uma página quebrada não derruba as outras) e permite escalar com mais workers. No fim do batch, o callback `finally` fecha a coleta com o status final.
-- **Escala medida:** com o banco zerado, a coleta completa levou de 81 a 109 s com 1 worker, 62 a 71 s com 2, 34 a 38 s com 4 e 12 a 23 s com 10, sempre com os 1000 livros e nenhuma falha (`duration_seconds` de `GET /scrape/{id}`, duas coletas por configuração). O ganho não é perfeitamente linear: o primeiro job, que lê o total de páginas, roda sozinho, e o tempo de resposta do site varia. Acima de 50 workers não haveria ganho, porque são 50 jobs.
+- **Escala medida** (tabela no README): de 81 a 109 s com 1 worker até 12 a 23 s com 10. O ganho não é linear porque o primeiro job, que lê o total de páginas, roda sozinho, e o tempo de resposta do site varia. Acima de 50 workers não há ganho: são 50 jobs.
 - **Páginas de livro em paralelo com `Http::pool`**, até 10 por vez, com timeout e `User-Agent` próprio. As tentativas ficam no cliente HTTP, não no job: repetir o job inteiro contaria de novo os livros já gravados.
 - **Retry só para falhas passageiras:** até 3 tentativas para erro de conexão ou timeout, `5xx` e `429`, com a espera dobrando a cada vez (500 ms, depois 1 s). Um `404` ou `403` não é repetido, porque a resposta seria a mesma.
 - **Falha registrada antes de relançar a exceção.** O Laravel executa o `finally` do batch antes do `failed()` do job. Se a falha da página fosse registrada no `failed()`, a coleta fecharia como `completed` sem enxergá-la. Há um teste para esse caso.
@@ -99,7 +99,9 @@ Um livro na resposta:
   "rating": 3,
   "category": { "id": 1, "name": "Poetry", "slug": "poetry" },
   "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
-  "last_seen_at": "2026-12-04T19:30:04.000000Z"
+  "last_seen_at": "2026-12-04T19:30:04.000000Z",
+  "created_at": "2026-12-04T19:30:04.000000Z",
+  "updated_at": "2026-12-04T19:30:04.000000Z"
 }
 ```
 
@@ -147,10 +149,10 @@ docker compose exec app php artisan test
 
 - **Parsers**, contra páginas reais do site salvas em `tests/Fixtures` (primeira e última página do catálogo e uma página de livro), incluindo livro sem estoque e página quebrada.
 - **Cliente HTTP** com `Http::fake`: retry só em falhas passageiras (`5xx`, `429`, conexão) e nunca em `404`, espera dobrando, `User-Agent`, status de erro, site inacessível e busca em paralelo.
-- **Gravação**: criação, nova coleta sem duplicar, preço novo gerando histórico, outras mudanças sem histórico.
+- **Gravação**: criação, nova coleta sem duplicar, preço novo gerando histórico, outras mudanças sem histórico e categoria criada fora da transação do livro (a condição de corrida entre workers).
 - **Fluxo completo da coleta** com fila `database` e worker de verdade, simulando o site: coleta completa, segunda coleta sem duplicar, livro que falha, página que falha e site fora do ar.
 - **Coleta abandonada**: coleta parada liberando uma nova, batch cancelado, coleta com progresso recente ainda bloqueando, e coleta abandonada que não é reaberta quando o worker volta.
-- **Endpoints**: `202`/`409`/`404` da coleta, paginação, cada filtro, filtros combinados, ordenação, validações (`422`), detalhe com histórico, categorias e `/health`.
+- **Endpoints**: `202`/`409`/`404` da coleta, paginação, cada filtro (incluindo a busca por título com `%` e `_` tratados como texto), filtros combinados, ordenação, validações (`422`), detalhe com histórico, categorias e `/health`.
 - `Money`, logs e eventos.
 
 ## Limitações e próximos passos
