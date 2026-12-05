@@ -17,7 +17,7 @@ docker run --rm --network host -v "$PWD/docs/postman":/etc/newman postman/newman
 | 1.2 | `curl $API/health` | `200` com `"database":"ok"`, fila zerada e `"last_scrape_run":null` |
 | 1.3 | Abrir http://localhost:8080/docs/api | Documentação com as rotas `/scrape`, `/books` e `/categories` |
 | 1.4 | Abrir http://localhost:3000 | Dashboard **Books Scraper** sem pedir login, com os painéis zerados |
-| 1.5 | `docker compose exec app php artisan test` | `87 passed`, sem nenhuma linha de log no meio da saída |
+| 1.5 | `docker compose exec app php artisan test` | `91 passed`, sem nenhuma linha de log no meio da saída |
 | 1.6 | `ls -l storage/logs` | Os testes não criam `laravel.log`. Se o arquivo existir, a permissão é `-rw-rw-rw-`, para o worker (usuário `www-data`) conseguir escrever nele mesmo que um comando como root o tenha criado |
 
 ## 2. Coleta em segundo plano
@@ -77,7 +77,10 @@ docker compose exec -T mysql mysql -ubooks -psecret books -e "
 | 5.8 | `curl "$API/books?sort=title&per_page=5"` | Ordem alfabética de título |
 | 5.9 | `curl "$API/books?min_rating=5&per_page=2"` e olhar `links.next` | O link da próxima página mantém `min_rating=5&per_page=2` |
 | 5.10 | `curl "$API/books?category=nao-existe"` | `200` com lista vazia |
-| 5.11 | `curl $API/books/1` e `curl $API/books/999999` | `200` com o livro; `404` |
+| 5.11 | `curl "$API/books?title=LIGHT"` | Livros com "light" em qualquer parte do título, como "A Light in the Attic" e "A Flight of Arrows", sem diferenciar maiúsculas de minúsculas |
+| 5.12 | `curl "$API/books?title=love&category=romance&sort=-price"` | Só romances com "love" no título, do mais caro para o mais barato |
+| 5.13 | `curl "$API/books?title=_"` | `200` com lista vazia: o `_` é tratado como texto, e nenhum título do site tem esse caractere |
+| 5.14 | `curl $API/books/1` e `curl $API/books/999999` | `200` com o livro; `404` |
 
 ## 6. Validação
 

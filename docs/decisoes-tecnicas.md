@@ -39,6 +39,7 @@ Complemento do [README](../README.md): o porquê de cada escolha, o ciclo de vid
 
 - **Rotas na raiz** (`/scrape`, `/books`), sem o prefixo `/api`, exatamente como o enunciado descreve.
 - **Filtro de categoria por slug** (`?category=poetry`), mais legível que id, com `GET /categories` para descobrir os valores. Categoria inexistente devolve lista vazia, como qualquer filtro sem resultado.
+- **Busca por título com `LIKE '%termo%'`.** Não usa índice, então o banco percorre a tabela; com 1000 livros é instantâneo. Com milhões de registros, o caminho seria um índice `FULLTEXT` ou um motor de busca.
 - **Validação em Form Request**, formato da resposta em API Resources e controllers finos. O preço do filtro é validado com no máximo duas casas e convertido para centavos antes da consulta.
 - **Sem autenticação**: o enunciado não pede e ela dificultaria a avaliação. Em produção, o `POST /scrape` ficaria atrás de autenticação.
 
@@ -71,6 +72,7 @@ Se o worker morrer no meio de uma coleta, ela deixaria de progredir e ficaria `r
 
 | Parâmetro | Exemplo | Regra |
 | --- | --- | --- |
+| `title` | `light` | Busca por parte do título, sem diferenciar maiúsculas de minúsculas. `%` e `_` são tratados como texto, não como curinga |
 | `category` | `poetry` | Slug da categoria (veja `GET /categories`) |
 | `min_price` / `max_price` | `10.50` | Faixa inclusiva em libras, no máximo 2 casas decimais; cada limite funciona sozinho |
 | `min_rating` | `4` | Avaliação mínima, de 1 a 5 |
@@ -141,7 +143,7 @@ Tudo tem valor padrão; dá para sobrescrever no `.env`:
 docker compose exec app php artisan test
 ```
 
-87 testes, sem acesso à rede:
+91 testes, sem acesso à rede:
 
 - **Parsers**, contra páginas reais do site salvas em `tests/Fixtures` (primeira e última página do catálogo e uma página de livro), incluindo livro sem estoque e página quebrada.
 - **Cliente HTTP** com `Http::fake`: retry só em falhas passageiras (`5xx`, `429`, conexão) e nunca em `404`, espera dobrando, `User-Agent`, status de erro, site inacessível e busca em paralelo.

@@ -50,7 +50,7 @@ A documentação OpenAPI fica em http://localhost:8080/docs/api.
 | `GET` | `/categories` | Categorias com a quantidade de livros (os slugs do filtro) |
 | `GET` | `/health` | Banco, fila e última coleta |
 
-Filtros de `/books`: `category` (slug), `min_price` e `max_price`, `min_rating` (1 a 5), `sort` (`price`, `-price`, `rating`, `-rating` ou `title`), `per_page` (até 100) e `page`. Parâmetro inválido responde `422`. Há um limite de 60 requisições por minuto por IP.
+Filtros de `/books`: `title` (busca por parte do título), `category` (slug), `min_price` e `max_price`, `min_rating` (1 a 5), `sort` (`price`, `-price`, `rating`, `-rating` ou `title`), `per_page` (até 100) e `page`. Parâmetro inválido responde `422`. Há um limite de 60 requisições por minuto por IP.
 
 ## Decisões técnicas
 
@@ -66,7 +66,7 @@ O porquê de cada escolha, as alternativas descartadas, a configuração e a obs
 ## Testes
 
 ```bash
-docker compose exec app php artisan test     # 87 testes, sem acesso à rede
+docker compose exec app php artisan test     # 91 testes, sem acesso à rede
 docker compose exec app ./vendor/bin/pint --test
 ```
 
