@@ -203,7 +203,7 @@ docker compose exec app php artisan test
 - **Endpoints**: `202`/`409`/`404` da coleta, paginação, cada filtro, filtros combinados, ordenação, validações (`422`), detalhe com histórico, categorias e `/health`.
 - `Money`, logs e eventos.
 
-O CI (`.github/workflows/ci.yml`) roda `pint --test` e a suíte a cada push e PR.
+Para conferir o padrão de código, como um CI faria: `docker compose exec app ./vendor/bin/pint --test`.
 
 Para a verificação manual, ponta a ponta, há um [plano de testes](docs/plano-de-testes.md).
 
