@@ -24,7 +24,16 @@ curl localhost:8080/scrape/1          # status e progresso
 curl 'localhost:8080/books?category=poetry&min_rating=4&sort=-price'
 ```
 
-A coleta completa leva cerca de 2 minutos com um worker. Com `docker compose up -d --scale worker=3`, cai para menos de 1 minuto.
+A coleta escala com o número de workers (`docker compose up -d --scale worker=4`), porque cada página do catálogo é um job:
+
+| Workers | Tempo para coletar os 1000 livros |
+| --- | --- |
+| 1 | 81 a 109 s |
+| 2 | 62 a 71 s |
+| 4 | 34 a 38 s |
+| 10 | 12 a 23 s |
+
+Duas coletas por linha, com o banco zerado e sem nenhuma falha. A variação vem do tempo de resposta do site.
 
 Para testar as rotas no Postman, importe [`docs/postman/books-scraper-api.postman_collection.json`](docs/postman/books-scraper-api.postman_collection.json): ela traz todas as rotas, exemplos de filtros e testes automáticos. Rode o **Start scrape** primeiro e espere a coleta terminar.
 

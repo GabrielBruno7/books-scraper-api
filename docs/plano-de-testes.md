@@ -31,7 +31,7 @@ Rode esta seção depois do passo 1.5: a coleta tem que funcionar mesmo depois d
 | 2.3 | `curl $API/scrape/1` algumas vezes | `"status":"running"`, `processed_pages` e `percentage` subindo, `books.created` crescendo de 20 em 20 |
 | 2.4 | `docker compose logs -f worker` | Logs JSON `scrape.started`, um `scrape.page_scraped` por página e `scrape.finished`, todos com `"scrape_run_id":1` em `extra` |
 | 2.5 | Grafana durante a coleta | Tabela "Scrape runs" com a coleta em andamento e os totais aumentando (atualiza a cada 10 s) |
-| 2.6 | Esperar de 1 minuto e meio a 2 minutos e meio e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
+| 2.6 | Esperar de 1 minuto e meio a 2 minutos e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
 | 2.7 | `curl $API/scrape/999` | `404` |
 
 ## 3. Persistência e dados coletados
@@ -133,4 +133,4 @@ Para não esperar 5 minutos, reduza o limite para 1 minuto: `echo 'SCRAPER_STALE
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 11.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra 1 minuto e meio a 2 minutos e meio com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
+| 11.1 | `docker compose exec app php artisan migrate:fresh --force`, `docker compose up -d --scale worker=4` e `curl -X POST $API/scrape` | A coleta termina em cerca de 35 segundos (contra 1 minuto e meio a 2 minutos com um worker), com os 1000 livros criados e nenhuma falha; os tempos de referência estão na tabela do README. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
