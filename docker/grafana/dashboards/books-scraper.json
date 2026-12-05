@@ -410,7 +410,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No price changes yet: Books to Scrape is static. Step 4 of docs/plano-de-testes.md simulates one."
+        },
         "overrides": [
           {
             "matcher": {
@@ -455,11 +457,13 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT scrape_run_id AS run, url, reason, created_at FROM scrape_failures ORDER BY id DESC LIMIT 20"
+          "rawSql": "SELECT run, url, reason, created_at FROM (\n  SELECT scrape_run_id AS run, url, reason, created_at FROM scrape_failures\n  UNION ALL\n  SELECT id AS run, '(whole scrape)' AS url, error_message AS reason, COALESCE(finished_at, updated_at) AS created_at\n  FROM scrape_runs WHERE status IN ('failed', 'abandoned') AND error_message IS NOT NULL\n) failures\nORDER BY created_at DESC LIMIT 20"
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No failures"
+        },
         "overrides": []
       },
       "id": 11,
