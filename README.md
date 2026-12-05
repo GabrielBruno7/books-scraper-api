@@ -16,7 +16,13 @@ docker compose up -d
 
 O primeiro `up` leva cerca de um minuto: faz o build, cria o `.env`, gera a chave e roda as migrations sozinho.
 
-Antes de disparar a coleta, abra o Grafana em http://localhost:3000 (sem login). O dashboard atualiza a cada 10 segundos e mostra a coleta avançando página a página.
+| Serviço | Endereço |
+| --- | --- |
+| API | http://localhost:8080 |
+| Documentação OpenAPI | http://localhost:8080/docs/api |
+| Grafana (sem login) | http://localhost:3000 |
+
+Abra o Grafana antes de disparar a coleta: o dashboard atualiza a cada 10 segundos e mostra a coleta avançando página a página.
 
 ```bash
 curl -X POST localhost:8080/scrape    # 202, com o id da coleta
@@ -24,20 +30,7 @@ curl localhost:8080/scrape/1          # status e progresso
 curl 'localhost:8080/books?category=poetry&min_rating=4&sort=-price'
 ```
 
-A coleta escala com o número de workers (`docker compose up -d --scale worker=4`), porque cada página do catálogo é um job:
-
-| Workers | Tempo para coletar os 1000 livros |
-| --- | --- |
-| 1 | 81 a 109 s |
-| 2 | 62 a 71 s |
-| 4 | 34 a 38 s |
-| 10 | 12 a 23 s |
-
-Duas coletas por linha, com o banco zerado e sem nenhuma falha. A variação vem do tempo de resposta do site.
-
 Para testar as rotas no Postman, importe [`docs/postman/books-scraper-api.postman_collection.json`](docs/postman/books-scraper-api.postman_collection.json): ela traz todas as rotas, exemplos de filtros e testes automáticos. Rode o **Start scrape** primeiro e espere a coleta terminar.
-
-A documentação OpenAPI fica em http://localhost:8080/docs/api.
 
 ## Endpoints
 
@@ -52,6 +45,22 @@ A documentação OpenAPI fica em http://localhost:8080/docs/api.
 
 Filtros de `/books`: `title` (busca por parte do título), `category` (slug), `min_price` e `max_price`, `min_rating` (1 a 5), `sort` (`price`, `-price`, `rating`, `-rating` ou `title`), `per_page` (até 100) e `page`. Parâmetro inválido responde `422`. Há um limite de 60 requisições por minuto por IP.
 
+## Como funciona
+
+```
+POST /scrape ──► cria a coleta (pending) e enfileira StartScrapeRun ──► responde 202
+                     │
+                     ▼  worker
+StartScrapeRun: lê a página 1, descobre o total de páginas (50)
+                     │
+                     ▼  dividido entre os workers
+Bus::batch com 50 jobs ScrapeCataloguePage, um por página:
+  20 páginas de livro em paralelo ──► parser ──► grava pelo UPC (cria, atualiza ou mantém)
+                     │
+                     ▼
+finally do batch: completed | completed_with_errors | failed
+```
+
 ## Decisões técnicas
 
 - **Dados da página de cada livro.** A listagem não tem categoria, estoque numérico nem UPC; ela serve só para descobrir as URLs.
@@ -62,6 +71,19 @@ Filtros de `/books`: `title` (busca por parte do título), `category` (slug), `m
 - **Fila no próprio MySQL** (driver `database`): uma coleta por vez não justifica um Redis.
 
 O porquê de cada escolha, as alternativas descartadas, a configuração e a observabilidade estão em [`docs/decisoes-tecnicas.md`](docs/decisoes-tecnicas.md).
+
+## Desempenho
+
+A coleta escala com o número de workers, porque cada página do catálogo é um job. Para subir mais workers: `docker compose up -d --scale worker=4`.
+
+| Workers | Tempo para coletar os 1000 livros |
+| --- | --- |
+| 1 | 81 a 109 s |
+| 2 | 62 a 71 s |
+| 4 | 34 a 38 s |
+| 10 | 12 a 23 s |
+
+Duas coletas por linha, com o banco zerado e sem nenhuma falha. A variação vem do tempo de resposta do site.
 
 ## Testes
 
