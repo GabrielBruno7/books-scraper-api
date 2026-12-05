@@ -175,15 +175,65 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/^status$/",
           "values": false
         },
-        "colorMode": "none",
+        "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "completed": {
+                  "color": "green",
+                  "text": "completed",
+                  "index": 0
+                },
+                "running": {
+                  "color": "blue",
+                  "text": "running",
+                  "index": 1
+                },
+                "pending": {
+                  "color": "blue",
+                  "text": "pending",
+                  "index": 2
+                },
+                "completed_with_errors": {
+                  "color": "orange",
+                  "text": "completed with errors",
+                  "index": 3
+                },
+                "failed": {
+                  "color": "red",
+                  "text": "failed",
+                  "index": 4
+                },
+                "abandoned": {
+                  "color": "red",
+                  "text": "abandoned",
+                  "index": 5
+                }
+              }
+            }
+          ]
+        },
         "overrides": []
       },
       "id": 4,
@@ -410,7 +460,9 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No price changes yet: Books to Scrape is static. Step 4 of docs/plano-de-testes.md simulates one."
+        },
         "overrides": [
           {
             "matcher": {
@@ -455,11 +507,13 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT scrape_run_id AS run, url, reason, created_at FROM scrape_failures ORDER BY id DESC LIMIT 20"
+          "rawSql": "SELECT run, url, reason, created_at FROM (\n  SELECT scrape_run_id AS run, url, reason, created_at FROM scrape_failures\n  UNION ALL\n  SELECT id AS run, '(whole scrape)' AS url, error_message AS reason, COALESCE(finished_at, updated_at) AS created_at\n  FROM scrape_runs WHERE status IN ('failed', 'abandoned') AND error_message IS NOT NULL\n) failures\nORDER BY created_at DESC LIMIT 20"
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "noValue": "No failures"
+        },
         "overrides": []
       },
       "id": 11,

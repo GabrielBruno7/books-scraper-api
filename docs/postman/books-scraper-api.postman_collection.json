@@ -159,6 +159,46 @@
           ]
         },
         {
+          "name": "Search by title",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books?title=light",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "light"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('only titles containing light', () => pm.response.json().data.forEach(book => pm.expect(book.title.toLowerCase()).to.include('light')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Filter by category",
           "request": {
             "method": "GET",

@@ -17,7 +17,7 @@ docker run --rm --network host -v "$PWD/docs/postman":/etc/newman postman/newman
 | 1.2 | `curl $API/health` | `200` com `"database":"ok"`, fila zerada e `"last_scrape_run":null` |
 | 1.3 | Abrir http://localhost:8080/docs/api | Documentação com as rotas `/scrape`, `/books` e `/categories` |
 | 1.4 | Abrir http://localhost:3000 | Dashboard **Books Scraper** sem pedir login, com os painéis zerados |
-| 1.5 | `docker compose exec app php artisan test` | `81 passed`, sem nenhuma linha de log no meio da saída |
+| 1.5 | `docker compose exec app php artisan test` | `91 passed`, sem nenhuma linha de log no meio da saída |
 | 1.6 | `ls -l storage/logs` | Os testes não criam `laravel.log`. Se o arquivo existir, a permissão é `-rw-rw-rw-`, para o worker (usuário `www-data`) conseguir escrever nele mesmo que um comando como root o tenha criado |
 
 ## 2. Coleta em segundo plano
@@ -31,7 +31,7 @@ Rode esta seção depois do passo 1.5: a coleta tem que funcionar mesmo depois d
 | 2.3 | `curl $API/scrape/1` algumas vezes | `"status":"running"`, `processed_pages` e `percentage` subindo, `books.created` crescendo de 20 em 20 |
 | 2.4 | `docker compose logs -f worker` | Logs JSON `scrape.started`, um `scrape.page_scraped` por página e `scrape.finished`, todos com `"scrape_run_id":1` em `extra` |
 | 2.5 | Grafana durante a coleta | Tabela "Scrape runs" com a coleta em andamento e os totais aumentando (atualiza a cada 10 s) |
-| 2.6 | Esperar de 1 minuto e meio a 2 minutos e meio e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
+| 2.6 | Esperar de 1 minuto e meio a 2 minutos e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
 | 2.7 | `curl $API/scrape/999` | `404` |
 
 ## 3. Persistência e dados coletados
@@ -77,7 +77,10 @@ docker compose exec -T mysql mysql -ubooks -psecret books -e "
 | 5.8 | `curl "$API/books?sort=title&per_page=5"` | Ordem alfabética de título |
 | 5.9 | `curl "$API/books?min_rating=5&per_page=2"` e olhar `links.next` | O link da próxima página mantém `min_rating=5&per_page=2` |
 | 5.10 | `curl "$API/books?category=nao-existe"` | `200` com lista vazia |
-| 5.11 | `curl $API/books/1` e `curl $API/books/999999` | `200` com o livro; `404` |
+| 5.11 | `curl "$API/books?title=LIGHT"` | Livros com "light" em qualquer parte do título, como "A Light in the Attic" e "A Flight of Arrows", sem diferenciar maiúsculas de minúsculas |
+| 5.12 | `curl "$API/books?title=love&category=romance&sort=-price"` | Só romances com "love" no título, do mais caro para o mais barato |
+| 5.13 | `curl "$API/books?title=_"` | `200` com lista vazia: o `_` é tratado como texto, e nenhum título do site tem esse caractere |
+| 5.14 | `curl $API/books/1` e `curl $API/books/999999` | `200` com o livro; `404` |
 
 ## 6. Validação
 
@@ -133,4 +136,4 @@ Para não esperar 5 minutos, reduza o limite para 1 minuto: `echo 'SCRAPER_STALE
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 11.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra 1 minuto e meio a 2 minutos e meio com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
+| 11.1 | `docker compose exec app php artisan migrate:fresh --force`, `docker compose up -d --scale worker=4` e `curl -X POST $API/scrape` | A coleta termina em cerca de 35 segundos (contra 1 minuto e meio a 2 minutos com um worker), com os 1000 livros criados e nenhuma falha; os tempos de referência estão na tabela do README. Depois, volte para um worker com `docker compose up -d --scale worker=1` |

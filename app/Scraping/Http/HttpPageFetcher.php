@@ -5,9 +5,11 @@ namespace App\Scraping\Http;
 use App\Scraping\Contracts\PageFetcher;
 use App\Scraping\Data\FetchedPages;
 use App\Scraping\Exceptions\PageFetchException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpClient;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Throwable;
 
@@ -62,7 +64,22 @@ final class HttpPageFetcher implements PageFetcher
         return $request
             ->withUserAgent($this->userAgent)
             ->timeout($this->timeoutSeconds)
-            ->retry($this->tries, $this->retryDelayMs, throw: false);
+            ->retry(
+                $this->tries,
+                fn (int $attempt): int => $this->retryDelayMs * 2 ** ($attempt - 1),
+                fn (Throwable $failure): bool => $this->isTransient($failure),
+                throw: false,
+            );
+    }
+
+    private function isTransient(Throwable $failure): bool
+    {
+        if ($failure instanceof ConnectionException) {
+            return true;
+        }
+
+        return $failure instanceof RequestException
+            && ($failure->response->serverError() || $failure->response->tooManyRequests());
     }
 
     private function htmlFrom(Response|Throwable $response, string $url): string
