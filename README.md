@@ -44,7 +44,7 @@ Filtros de `/books`: `category` (slug), `min_price` e `max_price`, `min_rating` 
 ## Decisões técnicas
 
 - **Dados da página de cada livro.** A listagem não tem categoria, estoque numérico nem UPC; ela serve só para descobrir as URLs.
-- **Um job por página do catálogo, num `Bus::batch`.** Dá progresso real, isola falhas e escala com mais workers. As páginas de livro são buscadas em paralelo, com retry.
+- **Um job por página do catálogo, num `Bus::batch`.** Dá progresso real, isola falhas e escala com mais workers. As páginas de livro são buscadas em paralelo, com retry só para falhas passageiras.
 - **Sem duplicidade pelo UPC**, com índice único. Cada livro é criado ou atualizado numa transação, e cada mudança de preço vira uma linha no histórico.
 - **Preço em centavos inteiros**, convertido do texto sem passar por float. Na API ele sai como string (`"51.77"`).
 - **Uma coleta por vez**, garantida por um lock. Se o worker morrer, a coleta parada há 5 minutos é marcada como `abandoned` e libera a próxima.
@@ -55,7 +55,7 @@ O porquê de cada escolha, as alternativas descartadas, a configuração e a obs
 ## Testes
 
 ```bash
-docker compose exec app php artisan test     # 81 testes, sem acesso à rede
+docker compose exec app php artisan test     # 86 testes, sem acesso à rede
 docker compose exec app ./vendor/bin/pint --test
 ```
 
