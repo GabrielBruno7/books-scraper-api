@@ -63,6 +63,7 @@ finally do batch: completed | completed_with_errors | failed
 
 ## Decisões técnicas
 
+- **Laravel**, porque é a stack da VExpenses e porque já traz o que o problema pede (fila, batch, cliente HTTP com paralelismo e retry, lock, validação e migrations) sem montar peça por peça.
 - **Dados da página de cada livro.** A listagem não tem categoria, estoque numérico nem UPC; ela serve só para descobrir as URLs.
 - **Um job por página do catálogo, num `Bus::batch`.** Dá progresso real, isola falhas e escala com mais workers. As páginas de livro são buscadas em paralelo, com retry só para falhas passageiras.
 - **Sem duplicidade pelo UPC**, com índice único. Cada livro é criado ou atualizado numa transação, e cada mudança de preço vira uma linha no histórico.
