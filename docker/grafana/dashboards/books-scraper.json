@@ -175,15 +175,65 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/^status$/",
           "values": false
         },
-        "colorMode": "none",
+        "colorMode": "background",
         "graphMode": "none",
         "textMode": "value"
       },
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "completed": {
+                  "color": "green",
+                  "text": "completed",
+                  "index": 0
+                },
+                "running": {
+                  "color": "blue",
+                  "text": "running",
+                  "index": 1
+                },
+                "pending": {
+                  "color": "blue",
+                  "text": "pending",
+                  "index": 2
+                },
+                "completed_with_errors": {
+                  "color": "orange",
+                  "text": "completed with errors",
+                  "index": 3
+                },
+                "failed": {
+                  "color": "red",
+                  "text": "failed",
+                  "index": 4
+                },
+                "abandoned": {
+                  "color": "red",
+                  "text": "abandoned",
+                  "index": 5
+                }
+              }
+            }
+          ]
+        },
         "overrides": []
       },
       "id": 4,
