@@ -17,8 +17,12 @@ docker run --rm --network host -v "$PWD/docs/postman":/etc/newman postman/newman
 | 1.2 | `curl $API/health` | `200` com `"database":"ok"`, fila zerada e `"last_scrape_run":null` |
 | 1.3 | Abrir http://localhost:8080/docs/api | Documentação com as rotas `/scrape`, `/books` e `/categories` |
 | 1.4 | Abrir http://localhost:3000 | Dashboard **Books Scraper** sem pedir login, com os painéis zerados |
+| 1.5 | `docker compose exec app php artisan test` | `81 passed`, sem nenhuma linha de log no meio da saída |
+| 1.6 | `ls -l storage/logs` | Os testes não criam `laravel.log`. Se o arquivo existir, a permissão é `-rw-rw-rw-`, para o worker (usuário `www-data`) conseguir escrever nele mesmo que um comando como root o tenha criado |
 
 ## 2. Coleta em segundo plano
+
+Rode esta seção depois do passo 1.5: a coleta tem que funcionar mesmo depois dos testes, que rodam como root.
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
@@ -27,7 +31,7 @@ docker run --rm --network host -v "$PWD/docs/postman":/etc/newman postman/newman
 | 2.3 | `curl $API/scrape/1` algumas vezes | `"status":"running"`, `processed_pages` e `percentage` subindo, `books.created` crescendo de 20 em 20 |
 | 2.4 | `docker compose logs -f worker` | Logs JSON `scrape.started`, um `scrape.page_scraped` por página e `scrape.finished`, todos com `"scrape_run_id":1` em `extra` |
 | 2.5 | Grafana durante a coleta | Tabela "Scrape runs" com a coleta em andamento e os totais aumentando (atualiza a cada 10 s) |
-| 2.6 | Esperar cerca de 2 minutos e 15 segundos e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
+| 2.6 | Esperar de 1 minuto e meio a 2 minutos e meio e consultar `curl $API/scrape/1` | `"status":"completed"`, `50 / 50` páginas, `"created":1000`, `"failed":0`, `failures: []` e `duration_seconds` preenchido |
 | 2.7 | `curl $API/scrape/999` | `404` |
 
 ## 3. Persistência e dados coletados
@@ -112,14 +116,21 @@ Para não esperar 5 minutos, reduza o limite para 1 minuto: `echo 'SCRAPER_STALE
 | 8.4 | `docker compose start worker` e acompanhar as duas coletas | A abandonada continua `abandoned`, parada no mesmo número de páginas; a nova vai até o fim, com os 1000 livros `unchanged` |
 | 8.5 | Desfazer: `sed -i '/^SCRAPER_STALE_AFTER_MINUTES=/d' .env && docker compose restart worker` | O limite volta a ser de 5 minutos |
 
-## 9. Limite de requisições
+## 9. Worker que cai
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 9.1 | `for i in $(seq 1 61); do curl -s -o /dev/null -w '%{http_code}\n' $API/categories; done \| sort \| uniq -c` | 60 respostas `200` e 1 `429` |
+| 9.1 | `docker compose exec worker kill 1` e, alguns segundos depois, `docker compose ps worker` | O worker volta sozinho (`Up` há poucos segundos), por causa do `restart: unless-stopped`. Um `docker compose kill` ou `stop` feito de propósito, como no passo 8.1, não é desfeito |
+| 9.2 | `curl -X POST $API/scrape` e esperar | A coleta completa normalmente com o worker que voltou |
 
-## 10. Escala
+## 10. Limite de requisições
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
-| 10.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra cerca de 2 minutos e 15 segundos com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
+| 10.1 | `for i in $(seq 1 61); do curl -s -o /dev/null -w '%{http_code}\n' $API/categories; done \| sort \| uniq -c` | 60 respostas `200` e 1 `429` |
+
+## 11. Escala
+
+| # | Passo | Resultado esperado |
+| --- | --- | --- |
+| 11.1 | `docker compose up -d --scale worker=3` e `curl -X POST $API/scrape` | A coleta termina em cerca de 46 segundos (contra 1 minuto e meio a 2 minutos e meio com um worker), sem nenhum livro criado ou com falha. Depois, volte para um worker com `docker compose up -d --scale worker=1` |
