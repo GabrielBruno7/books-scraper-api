@@ -18,6 +18,7 @@ services:
   worker:
     build: .
     command: php artisan queue:work --tries=1 --timeout=0
+    restart: unless-stopped
     volumes:
       - .:/var/www/html
       - vendor:/var/www/html/vendor
