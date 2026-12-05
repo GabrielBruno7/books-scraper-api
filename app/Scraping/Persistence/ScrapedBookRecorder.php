@@ -3,6 +3,7 @@
 namespace App\Scraping\Persistence;
 
 use App\Models\Book;
+use App\Models\Category;
 use App\Models\ScrapeRun;
 use App\Scraping\Data\ScrapedBook;
 use App\Scraping\Enums\RecordOutcome;
@@ -17,9 +18,11 @@ final class ScrapedBookRecorder
 
     public function record(ScrapedBook $scraped, ScrapeRun $run): RecordOutcome
     {
-        return DB::transaction(function () use ($scraped, $run): RecordOutcome {
+        $category = $this->categories->resolve($scraped->category);
+
+        return DB::transaction(function () use ($scraped, $category, $run): RecordOutcome {
             $book = Book::firstOrNew(['upc' => $scraped->upc]);
-            $book->fill($this->attributesFrom($scraped));
+            $book->fill($this->attributesFrom($scraped, $category));
 
             $outcome = $this->outcomeOf($book);
             $priceChanged = $book->isDirty('price_cents');
@@ -35,10 +38,10 @@ final class ScrapedBookRecorder
         });
     }
 
-    private function attributesFrom(ScrapedBook $scraped): array
+    private function attributesFrom(ScrapedBook $scraped, Category $category): array
     {
         return [
-            'category_id' => $this->categories->resolve($scraped->category)->id,
+            'category_id' => $category->id,
             'title' => $scraped->title,
             'price_cents' => $scraped->price->cents,
             'stock' => $scraped->stock,

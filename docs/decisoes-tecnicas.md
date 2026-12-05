@@ -29,6 +29,7 @@ Complemento do [README](../README.md): o porquê de cada escolha, o ciclo de vid
 - **Livro único pelo UPC**, com índice único no banco. É o identificador natural do produto; a URL tem um slug que pode mudar. A URL também é guardada.
 - **Sem duplicidade e com atualização:** cada livro é buscado pelo UPC e criado ou atualizado numa transação. A coleta conta separadamente os criados, os atualizados e os que vieram iguais.
 - **Preço em centavos inteiros (`price_cents`)**, com o value object `Money` fazendo a conversão a partir do texto (`"51.77"` → `5177`), sem passar por float. Na API o preço sai como string decimal (`"51.77"`), que não perde precisão em nenhum cliente, junto com `currency`. A moeda vem da configuração e não é uma coluna, porque o site inteiro é em libra; se surgir uma segunda moeda, aí sim ela vira coluna.
+- **Categoria criada fora da transação do livro.** Com vários workers, dois podem tentar criar a mesma categoria ao mesmo tempo; o índice único barra o segundo, e o `createOrFirst` busca a que o primeiro criou. Dentro de uma transação essa busca falhava: no isolamento padrão do MySQL (`REPEATABLE READ`), a transação só enxerga o banco como estava na primeira leitura. Por isso a categoria é resolvida antes de abrir a transação que grava o livro.
 - **Histórico de preços** em `price_history_entries`: o primeiro preço visto e depois cada mudança, ligados à coleta que os registrou. Mudanças de título, estoque ou avaliação atualizam o livro sem gerar histórico.
 - **`last_seen_at`** marca a última coleta em que o livro apareceu. Livros que somem do site não são apagados; essa coluna permite identificá-los depois.
 - **Falhas em tabela própria (`scrape_failures`)**, uma linha por URL com o motivo. Com vários workers gravando ao mesmo tempo, anexar falhas numa coluna JSON geraria condição de corrida.
@@ -139,7 +140,7 @@ Tudo tem valor padrão; dá para sobrescrever no `.env`:
 docker compose exec app php artisan test
 ```
 
-86 testes, sem acesso à rede:
+87 testes, sem acesso à rede:
 
 - **Parsers**, contra páginas reais do site salvas em `tests/Fixtures` (primeira e última página do catálogo e uma página de livro), incluindo livro sem estoque e página quebrada.
 - **Cliente HTTP** com `Http::fake`: retry só em falhas passageiras (`5xx`, `429`, conexão) e nunca em `404`, espera dobrando, `User-Agent`, status de erro, site inacessível e busca em paralelo.
