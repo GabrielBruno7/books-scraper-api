@@ -57,7 +57,7 @@ O porquê de cada escolha, as alternativas descartadas, a configuração e a obs
 ## Testes
 
 ```bash
-docker compose exec app php artisan test     # 86 testes, sem acesso à rede
+docker compose exec app php artisan test     # 87 testes, sem acesso à rede
 docker compose exec app ./vendor/bin/pint --test
 ```
 
