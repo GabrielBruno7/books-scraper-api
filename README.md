@@ -9,7 +9,7 @@ Scraper do [Books to Scrape](https://books.toscrape.com) que coleta os 1000 livr
 Só é preciso ter Docker com o Compose.
 
 ```bash
-git clone git@github.com:GabrielBruno7/books-scraper-api.git
+git clone https://github.com/GabrielBruno7/books-scraper-api.git
 cd books-scraper-api
 docker compose up -d
 ```
@@ -78,5 +78,6 @@ Usei o [Claude Code](https://claude.com/claude-code) (Claude Opus 5.5) durante t
 
 - **O que ficou comigo:** a stack, os diferenciais e as decisões de arquitetura. Antes do código, pedi que a IA me questionasse sobre o plano; ela propunha opções e eu decidia (formato do job, chave de unicidade, formato do preço, `409` para coleta concorrente, falhas parciais). Discordei de algumas recomendações, como a de descartar o Grafana, e elas mudaram.
 - **O que a IA fez:** a maior parte do código, dos testes e da documentação, seguindo essas decisões. Também rodou os testes e coletas reais a cada etapa e encontrou bugs no caminho, como a ordem entre o `finally` do batch e o `failed()` do job, e o log criado como root que travava o worker.
+- **Como validei:** testei o projeto em condições reais e levei o que encontrei para a IA investigar. Ao escalar para 5 workers, encontrei uma condição de corrida na criação de categorias; reproduzimos o erro com duas conexões no MySQL, corrigimos e cobrimos com teste. Também partiram de mim a busca por título, a medição de tempo por número de workers e a revisão dos painéis do Grafana, que estavam mostrando "No data"; e foi questionando o retry que chegamos a repetir só as falhas passageiras.
 
 Revisei o resultado e consigo explicar cada decisão. O histórico de PRs mostra a construção passo a passo.

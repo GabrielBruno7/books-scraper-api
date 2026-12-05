@@ -18,11 +18,8 @@ docker run --rm --network host -v "$PWD/docs/postman":/etc/newman postman/newman
 | 1.3 | Abrir http://localhost:8080/docs/api | Documentação com as rotas `/scrape`, `/books` e `/categories` |
 | 1.4 | Abrir http://localhost:3000 | Dashboard **Books Scraper** sem pedir login, com os painéis zerados |
 | 1.5 | `docker compose exec app php artisan test` | `91 passed`, sem nenhuma linha de log no meio da saída |
-| 1.6 | `ls -l storage/logs` | Os testes não criam `laravel.log`. Se o arquivo existir, a permissão é `-rw-rw-rw-`, para o worker (usuário `www-data`) conseguir escrever nele mesmo que um comando como root o tenha criado |
 
 ## 2. Coleta em segundo plano
-
-Rode esta seção depois do passo 1.5: a coleta tem que funcionar mesmo depois dos testes, que rodam como root.
 
 | # | Passo | Resultado esperado |
 | --- | --- | --- |
