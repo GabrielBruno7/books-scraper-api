@@ -17,7 +17,8 @@ Complemento do [README](../README.md): o porquê de cada escolha, o ciclo de vid
 
 - **Os dados vêm da página de cada livro, não da listagem.** A listagem só tem título, preço, avaliação e "In stock". Categoria, estoque com número ("In stock (22 available)") e UPC só existem na página do livro. A listagem serve para descobrir as URLs e o total de páginas.
 - **Um job por página do catálogo, num `Bus::batch`.** O `POST /scrape` cria a coleta e enfileira `StartScrapeRun`, que lê o total de páginas e dispara um batch com 50 jobs `ScrapeCataloguePage`. Isso dá progresso real (`processed_pages / total_pages`), isola falhas (uma página quebrada não derruba as outras) e permite escalar com mais workers. No fim do batch, o callback `finally` fecha a coleta com o status final.
-- **Páginas de livro em paralelo com `Http::pool`**, até 10 por vez, com timeout, 3 tentativas com espera e `User-Agent` próprio. As tentativas ficam no cliente HTTP, não no job: repetir o job inteiro contaria de novo os livros já gravados.
+- **Páginas de livro em paralelo com `Http::pool`**, até 10 por vez, com timeout e `User-Agent` próprio. As tentativas ficam no cliente HTTP, não no job: repetir o job inteiro contaria de novo os livros já gravados.
+- **Retry só para falhas passageiras:** até 3 tentativas para erro de conexão ou timeout, `5xx` e `429`, com a espera dobrando a cada vez (500 ms, depois 1 s). Um `404` ou `403` não é repetido, porque a resposta seria a mesma.
 - **Falha registrada antes de relançar a exceção.** O Laravel executa o `finally` do batch antes do `failed()` do job. Se a falha da página fosse registrada no `failed()`, a coleta fecharia como `completed` sem enxergá-la. Há um teste para esse caso.
 - **Fila no driver `database`.** Uma coleta por vez não justifica Redis; a fila fica no próprio MySQL e o compose tem um container a menos.
 - **Uma coleta por vez.** Um lock no cache garante que duas requisições simultâneas não iniciem duas coletas; com uma em andamento, `POST /scrape` responde `409` com o id dela.
@@ -116,7 +117,7 @@ Tudo tem valor padrão; dá para sobrescrever no `.env`:
 | `SCRAPER_CONCURRENCY` | `10` | Páginas de livro buscadas ao mesmo tempo por worker |
 | `SCRAPER_TIMEOUT_SECONDS` | `10` | Timeout de cada requisição |
 | `SCRAPER_TRIES` | `3` | Tentativas por página antes de registrar falha |
-| `SCRAPER_RETRY_DELAY_MS` | `500` | Espera entre tentativas |
+| `SCRAPER_RETRY_DELAY_MS` | `500` | Espera antes da segunda tentativa; dobra a cada nova tentativa |
 | `SCRAPER_STALE_AFTER_MINUTES` | `5` | Minutos sem progresso para uma coleta ser considerada abandonada |
 | `SCRAPER_USER_AGENT` | `BooksScraperAPI/1.0 (technical challenge)` | Identificação do scraper |
 | `SCRAPER_CATALOGUE_PAGE_URL` | `https://books.toscrape.com/catalogue/page-{page}.html` | Modelo da URL das páginas do catálogo |
@@ -138,10 +139,10 @@ Tudo tem valor padrão; dá para sobrescrever no `.env`:
 docker compose exec app php artisan test
 ```
 
-81 testes, sem acesso à rede:
+86 testes, sem acesso à rede:
 
 - **Parsers**, contra páginas reais do site salvas em `tests/Fixtures` (primeira e última página do catálogo e uma página de livro), incluindo livro sem estoque e página quebrada.
-- **Cliente HTTP** com `Http::fake`: tentativas, `User-Agent`, status de erro, site inacessível e busca em paralelo.
+- **Cliente HTTP** com `Http::fake`: retry só em falhas passageiras (`5xx`, `429`, conexão) e nunca em `404`, espera dobrando, `User-Agent`, status de erro, site inacessível e busca em paralelo.
 - **Gravação**: criação, nova coleta sem duplicar, preço novo gerando histórico, outras mudanças sem histórico.
 - **Fluxo completo da coleta** com fila `database` e worker de verdade, simulando o site: coleta completa, segunda coleta sem duplicar, livro que falha, página que falha e site fora do ar.
 - **Coleta abandonada**: coleta parada liberando uma nova, batch cancelado, coleta com progresso recente ainda bloqueando, e coleta abandonada que não é reaberta quando o worker volta.
