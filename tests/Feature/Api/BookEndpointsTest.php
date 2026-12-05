@@ -45,6 +45,40 @@ class BookEndpointsTest extends TestCase
             ->assertJsonPath('data.0.currency', 'GBP');
     }
 
+    public function test_it_searches_by_part_of_the_title_ignoring_case(): void
+    {
+        $match = Book::factory()->create(['title' => 'A Light in the Attic']);
+        Book::factory()->create(['title' => 'Tipping the Velvet']);
+
+        $this->getJson('/books?title=LIGHT')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id);
+    }
+
+    public function test_the_title_search_treats_wildcards_as_plain_text(): void
+    {
+        $match = Book::factory()->create(['title' => '100% Happy']);
+        Book::factory()->create(['title' => '1000 Places to See']);
+
+        $this->getJson('/books?title=100%25')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id);
+    }
+
+    public function test_the_title_search_combines_with_other_filters(): void
+    {
+        $poetry = Category::factory()->create(['slug' => 'poetry']);
+        $match = Book::factory()->for($poetry)->create(['title' => 'Love Poems']);
+        Book::factory()->create(['title' => 'Love in Paris']);
+
+        $this->getJson('/books?title=love&category=poetry')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id);
+    }
+
     public function test_it_filters_by_category_slug(): void
     {
         $poetry = Category::factory()->create(['slug' => 'poetry']);
@@ -137,6 +171,7 @@ class BookEndpointsTest extends TestCase
             'max price below min price' => ['min_price=20&max_price=10', 'max_price'],
             'rating above five' => ['min_rating=6', 'min_rating'],
             'unknown sort' => ['sort=stock', 'sort'],
+            'title longer than 255 characters' => ['title='.str_repeat('a', 256), 'title'],
             'page size above the limit' => ['per_page=101', 'per_page'],
         ];
     }

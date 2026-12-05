@@ -17,6 +17,7 @@ class ListBooksRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'title' => ['sometimes', 'string', 'max:255'],
             'category' => ['sometimes', 'string', 'max:255'],
             'min_price' => ['sometimes', 'bail', 'numeric', 'decimal:0,2', 'min:0'],
             'max_price' => ['sometimes', 'bail', 'numeric', 'decimal:0,2', 'min:0', Rule::when($this->has('min_price'), 'gte:min_price')],
@@ -30,6 +31,7 @@ class ListBooksRequest extends FormRequest
     public function filters(): BookFilters
     {
         return new BookFilters(
+            title: $this->validated('title'),
             categorySlug: $this->validated('category'),
             minPrice: $this->money('min_price'),
             maxPrice: $this->money('max_price'),
