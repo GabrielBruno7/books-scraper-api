@@ -16,6 +16,8 @@ docker compose up -d
 
 O primeiro `up` leva cerca de um minuto: faz o build, cria o `.env`, gera a chave e roda as migrations sozinho.
 
+Antes de disparar a coleta, abra o Grafana em http://localhost:3000 (sem login). O dashboard atualiza a cada 10 segundos e mostra a coleta avançando página a página.
+
 ```bash
 curl -X POST localhost:8080/scrape    # 202, com o id da coleta
 curl localhost:8080/scrape/1          # status e progresso
@@ -26,7 +28,7 @@ A coleta completa leva cerca de 2 minutos com um worker. Com `docker compose up 
 
 Para testar as rotas no Postman, importe [`docs/postman/books-scraper-api.postman_collection.json`](docs/postman/books-scraper-api.postman_collection.json): ela traz todas as rotas, exemplos de filtros e testes automáticos. Rode o **Start scrape** primeiro e espere a coleta terminar.
 
-Também sobem a documentação OpenAPI em http://localhost:8080/docs/api e um dashboard do Grafana em http://localhost:3000.
+A documentação OpenAPI fica em http://localhost:8080/docs/api.
 
 ## Endpoints
 
